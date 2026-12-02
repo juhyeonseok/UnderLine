@@ -33,6 +33,7 @@ export const api = {
   jobs: () => request('/api/jobs'),
   startJob: (data) => postJson('/api/jobs', data),
   job: (id) => request(`/api/jobs/${id}`),
+  deleteJob: (id) => request(`/api/jobs/${id}`, { method: 'DELETE' }),
   progress: (id, since) => request(`/api/jobs/${id}/progress?since=${since}`),
   resultUrl: (id, download = false) => `/api/jobs/${id}/result${download ? '?download=1' : ''}`,
 };

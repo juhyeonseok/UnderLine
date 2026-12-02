@@ -127,14 +127,19 @@ def jobs(request):
             job.delete()
             return JsonResponse({"detail": "이미 실행 중인 작업이 있습니다. 끝난 뒤에 다시 시도해 주세요."}, status=409)
         return JsonResponse(job_json(job), status=201)
-    listed = Job.objects.select_related("document")[:50]
+    listed = Job.objects.select_related("document")[:200]
     return JsonResponse({"jobs": [job_json(j) for j in listed]})
 
 
-@require_http_methods(["GET"])
+@require_http_methods(["GET", "DELETE"])
 @api
 def job_detail(request, job_id: int):
+    if request.method == "DELETE":
+        runner.reap()   # 서버가 꺼져서 멈춘 작업은 실패로 정리한 뒤에 지울 수 있게 한다
     job = get_object_or_404(Job.objects.select_related("document"), pk=job_id)
+    if request.method == "DELETE":
+        services.delete_job(job)
+        return JsonResponse({"deleted": job_id})
     return JsonResponse(job_json(job, detail=True))
 
 

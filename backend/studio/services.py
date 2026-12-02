@@ -2,6 +2,7 @@
 import asyncio
 import hashlib
 import re
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -145,6 +146,32 @@ def execute(job: Job, on_event=None) -> Job:
     job.finished_at = timezone.now()
     job.save()
     return job
+
+
+def output_folder(job: Job) -> Path | None:
+    """이 기록의 결과 파일이 들어 있는 폴더 (runs/자료/output/옵션 해시). 실행 폴더 밖이면 None."""
+    path = result_file(job)
+    if path is None:
+        return None
+    parts = path.parent.relative_to(config.RUNS.resolve()).parts
+    return path.parent if len(parts) == 3 and parts[1] == "output" else None
+
+
+def delete_job(job: Job) -> None:
+    """기록 하나를 지운다. 결과 폴더는 같은 결과를 가리키는 다른 기록이 없을 때만 함께 지운다.
+
+    올린 PDF와 단계별 중간 결과(읽기, 검증 등)는 남긴다. 같은 자료의 다른 기록이 함께 쓰고,
+    그 자료를 다시 만들 때 끝난 단계를 건너뛰는 데 쓰이기 때문이다.
+    """
+    if job.status == Job.Status.RUNNING:
+        raise InputError("만드는 중인 자료는 지울 수 없습니다. 끝난 뒤에 지워 주세요.")
+    folder = output_folder(job)
+    siblings = list(Job.objects.filter(document_id=job.document_id).exclude(pk=job.pk))
+    job.delete()
+    # 같은 자료를 만드는 중이면 그 작업이 같은 폴더에 결과를 쓸 수 있으므로 파일은 건드리지 않는다
+    in_use = any(s.status == Job.Status.RUNNING or output_folder(s) == folder for s in siblings)
+    if folder and not in_use:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def result_file(job: Job) -> Path | None:

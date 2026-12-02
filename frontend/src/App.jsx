@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 import { applyEvent, emptyStages, failRunning, fromReport } from './stages.js';
 import Rail from './components/Rail.jsx';
-import SidePanel from './components/SidePanel.jsx';
+import SidePanel, { metaOf } from './components/SidePanel.jsx';
 import TopBar from './components/TopBar.jsx';
 import HomeView from './components/HomeView.jsx';
 import ReadyView from './components/ReadyView.jsx';
@@ -10,6 +10,7 @@ import ProgressView from './components/ProgressView.jsx';
 import ResultView from './components/ResultView.jsx';
 import FailedView from './components/FailedView.jsx';
 import SettingsDialog from './components/SettingsDialog.jsx';
+import ConfirmDelete from './components/ConfirmDelete.jsx';
 
 // 주소 끝의 #job-7 또는 #job-7-outline을 읽어서, 처음 열 때 그 자료와 탭을 보여 준다
 const parseHash = () => window.location.hash.match(/^#job-(\d+)(?:-(pdf|outline|detail))?$/);
@@ -29,6 +30,7 @@ export default function App() {
   const [tab, setTab] = useState('pdf');
   const [loadError, setLoadError] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [deleting, setDeleting] = useState(null);  // 지울지 묻고 있는 기록
   const cursor = useRef(0);                        // 지금까지 받은 진행 이벤트의 수
 
   const refreshLists = useCallback(async () => {
@@ -158,6 +160,16 @@ export default function App() {
     setDocId(id);
   }, [job]);
 
+  // 기록을 지운다. 지금 보고 있는 기록이었으면 첫 화면으로 돌아간다.
+  const deleteJob = useCallback(async (target) => {
+    await api.deleteJob(target.id);
+    setJobs((list) => list.filter((j) => j.id !== target.id));
+    if (target.id === jobId) goHome();
+    setDeleting(null);
+    refreshLists().catch(() => {});
+  }, [jobId, goHome, refreshLists]);
+  const cancelDelete = useCallback(() => setDeleting(null), []);
+
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const openSettings = useCallback(() => setSettingsOpen(true), []);
 
@@ -177,6 +189,7 @@ export default function App() {
         jobs={jobs}
         activeJobId={jobId}
         onOpenJob={openJob}
+        onDeleteJob={setDeleting}
         onNew={goHome}
         settings={settings}
         onSettings={openSettings}
@@ -217,6 +230,7 @@ export default function App() {
         {view === 'failed' && <FailedView job={job} stages={stages} onRemake={remake} />}
       </main>
       {settingsOpen && <SettingsDialog settings={settings} onSettings={setSettings} onClose={closeSettings} />}
+      {deleting && <ConfirmDelete job={deleting} meta={metaOf(deleting)} onConfirm={deleteJob} onClose={cancelDelete} />}
     </div>
   );
 }
