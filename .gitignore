@@ -1,0 +1,13 @@
+# secrets (API key, Django secret key)
+.env
+
+# uploaded PDFs, intermediate results, SQLite DB (copyrighted material stays local)
+storage/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+
+# node (frontend/dist is committed on purpose so the app runs without Node.js)
+node_modules/
